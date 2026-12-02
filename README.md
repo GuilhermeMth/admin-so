@@ -4,7 +4,19 @@ Aplicação web de lista de tarefas (CRUD de Todos) estruturada em camadas com c
 
 ## Estrutura do repositório
 
-- [`back/`](./back): API REST em NestJS + TypeScript (atualmente a primeira camada configurada; próximas entregas adicionarão `front/`, Nginx, Docker Compose, pipeline CI/CD e monitoramento).
+- [`back/`](./back): API REST em NestJS + TypeScript.
+- [`front/`](./front): Aplicação web em React + Vite + TypeScript consumindo o CRUD de tarefas e o endpoint de saúde.
+- Próximas entregas: Nginx, Docker Compose, pipeline CI/CD e monitoramento.
+
+## Como rodar o frontend localmente
+
+```bash
+cd front
+pnpm install
+pnpm run dev
+```
+
+Acesse `http://localhost:5173` no navegador (com o backend rodando na porta `3000`).
 
 ## Como rodar o backend localmente
 
