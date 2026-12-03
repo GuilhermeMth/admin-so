@@ -91,4 +91,17 @@ describe('createTypeOrmOptions', () => {
 
     expect(options.synchronize).toBe(true);
   });
+
+  it('should prefer DB_USER over DB_USERNAME when both are set', () => {
+    const configService = makeConfigService({
+      DB_USER: 'compose_user',
+      DB_USERNAME: 'legacy_user',
+    });
+
+    const options = createTypeOrmOptions(configService) as {
+      username?: string;
+    };
+
+    expect(options.username).toBe('compose_user');
+  });
 });

@@ -1,0 +1,169 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  # ===========================================================================
+  # Frente 2 (Back-end): Lint, Testes Unitarios, E2E em memoria e Build
+  # ===========================================================================
+  test-back:
+    name: Test & Build Back-end
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: back
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: back/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run linter
+        run: pnpm lint
+
+      - name: Run unit tests with coverage
+        run: pnpm test:cov
+
+      - name: Run e2e tests (in-memory)
+        run: pnpm test:e2e
+
+      - name: Build application
+        run: pnpm build
+
+  # ===========================================================================
+  # Frente 2 (Back-end): Build da Imagem Docker e Push para GHCR
+  # ===========================================================================
+  build-push-back:
+    name: Build & Push Back-end Image (GHCR)
+    runs-on: ubuntu-latest
+    needs: test-back
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-back
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push Back-end Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./back
+          file: ./back/Dockerfile
+          target: production
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ===========================================================================
+  # GANCHO PARA A FRENTE 3 (Infra / Compose / Integracao / Deploy)
+  # Descomente e ajuste conforme o docker-compose e a VM da Frente 3.
+  # ===========================================================================
+  # integration-test:
+  #   name: Integration Tests (Docker Compose Stack)
+  #   runs-on: ubuntu-latest
+  #   needs: [build-push-back] # adicionar build-push-front quando estiver pronto
+  #   env:
+  #     API_URL: http://localhost/api
+  #   steps:
+  #     - name: Checkout repository
+  #       uses: actions/checkout@v4
+  #
+  #     - name: Setup pnpm
+  #       uses: pnpm/action-setup@v4
+  #       with:
+  #         version: 12.23.0
+  #
+  #     - name: Setup Node.js
+  #       uses: actions/setup-node@v4
+  #       with:
+  #         node-version: 24
+  #         cache: pnpm
+  #         cache-dependency-path: back/pnpm-lock.yaml
+  #
+  #     - name: Start stack with Docker Compose
+  #       run: |
+  #         cp .env.example .env
+  #         docker compose up -d --build
+  #         for i in $(seq 1 30); do
+  #           curl -fsS "${API_URL}/health" && break
+  #           sleep 2
+  #         done
+  #
+  #     - name: Run E2E integration tests against running stack
+  #       working-directory: back
+  #       run: |
+  #         pnpm install --frozen-lockfile
+  #         pnpm test:e2e
+  #
+  #     - name: Tear down stack
+  #       if: always()
+  #       run: docker compose down -v
+  #
+  # deploy:
+  #   name: Deploy to Cloud VM & Post-Deploy Healthcheck
+  #   runs-on: ubuntu-latest
+  #   needs: [integration-test]
+  #   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+  #   steps:
+  #     - name: Deploy via SSH
+  #       uses: appleboy/ssh-action@v1
+  #       with:
+  #         host: ${{ secrets.VM_HOST }}
+  #         username: ${{ secrets.VM_USER }}
+  #         key: ${{ secrets.VM_SSH_KEY }}
+  #         script: |
+  #           cd ${{ secrets.VM_APP_DIR }}
+  #           docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+  #           docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+  #
+  #     - name: Post-deploy smoke test (HTTPS)
+  #       run: curl -fsS "https://${{ secrets.APP_DOMAIN }}/api/health"

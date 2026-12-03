@@ -5,6 +5,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { createTypeOrmOptions } from './config/typeorm.config.js';
 import { HealthModule } from './health/health.module.js';
+import { MetricsModule } from './metrics/metrics.module.js';
 import { TodoModule } from './todo/todo.module.js';
 
 @Module({
@@ -18,6 +19,7 @@ import { TodoModule } from './todo/todo.module.js';
     }),
     TodoModule,
     HealthModule,
+    MetricsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
