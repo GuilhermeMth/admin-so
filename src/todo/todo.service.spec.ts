@@ -1,30 +1,44 @@
+import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { TodoService } from './todo.service.js';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { vi } from 'vitest';
 import { Todo } from './entities/todo.entity.js';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { TodoService } from './todo.service.js';
 
 describe('TodoService', () => {
   let service: TodoService;
 
-  const mockTodo: Todo = {
-    id: '1',
+  const todoId = '11111111-1111-4111-8111-111111111111';
+  const missingId = '22222222-2222-4222-8222-222222222222';
+
+  const createMockTodo = (overrides: Partial<Todo> = {}): Todo => ({
+    id: todoId,
     title: 'Test Todo',
-  } as Todo;
+    done: false,
+    ...overrides,
+  });
 
   const mockTodoRepository = {
-    create: vi.fn((dto) => dto),
-    save: vi.fn((todo) => Promise.resolve({ id: '1', ...todo })),
-    find: vi.fn(() => Promise.resolve([mockTodo])),
-    findOneBy: vi.fn(({ id }): Promise<Todo | null> => Promise.resolve({ ...mockTodo, id })),
-    remove: vi.fn((todo) => Promise.resolve(todo)),
+    create: vi.fn((dto: { title: string }) => ({ ...dto })),
+    save: vi.fn((todo: Partial<Todo>) =>
+      Promise.resolve(createMockTodo(todo)),
+    ),
+    find: vi.fn(() => Promise.resolve([createMockTodo()])),
+    findOneBy: vi.fn(
+      ({ id }: { id: string }): Promise<Todo | null> =>
+        Promise.resolve(createMockTodo({ id })),
+    ),
+    remove: vi.fn((todo: Todo) => Promise.resolve(todo)),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [TodoService, { provide: getRepositoryToken(Todo), useValue: mockTodoRepository }],
+      providers: [
+        TodoService,
+        { provide: getRepositoryToken(Todo), useValue: mockTodoRepository },
+      ],
     }).compile();
 
     service = module.get<TodoService>(TodoService);
@@ -41,7 +55,7 @@ describe('TodoService', () => {
 
       expect(mockTodoRepository.create).toHaveBeenCalledWith(dto);
       expect(mockTodoRepository.save).toHaveBeenCalledWith(dto);
-      expect(result).toEqual({ id: '1', ...dto });
+      expect(result).toEqual({ id: todoId, done: false, ...dto });
     });
   });
 
@@ -50,52 +64,86 @@ describe('TodoService', () => {
       const result = await service.findAll();
 
       expect(mockTodoRepository.find).toHaveBeenCalled();
-      expect(result).toEqual([mockTodo]);
+      expect(result).toEqual([createMockTodo()]);
+    });
+
+    it('should return an empty array when no todos exist', async () => {
+      mockTodoRepository.find.mockResolvedValueOnce([]);
+
+      const result = await service.findAll();
+
+      expect(result).toEqual([]);
     });
   });
 
   describe('findOne', () => {
     it('should return a todo by id', async () => {
-      const result = await service.findOne('1');
+      const result = await service.findOne(todoId);
 
-      expect(mockTodoRepository.findOneBy).toHaveBeenCalledWith({ id: '1' });
-      expect(result).toEqual(mockTodo);
+      expect(mockTodoRepository.findOneBy).toHaveBeenCalledWith({ id: todoId });
+      expect(result).toEqual(createMockTodo());
     });
 
     it('should throw NotFoundException if todo not found', async () => {
       mockTodoRepository.findOneBy.mockResolvedValueOnce(null);
-      
-      await expect(service.findOne('2')).rejects.toThrow(`Todo with ID 2 not found`);
+
+      await expect(service.findOne(missingId)).rejects.toThrow(
+        NotFoundException,
+      );
+      mockTodoRepository.findOneBy.mockResolvedValueOnce(null);
+      await expect(service.findOne(missingId)).rejects.toThrow(
+        `Todo with ID ${missingId} not found`,
+      );
     });
   });
 
   describe('update', () => {
-    it('should update and save a todo', async () => {
+    it('should update title and save a todo', async () => {
       const dto = { title: 'Updated Todo' };
-      const result = await service.update('1', dto);
+      const result = await service.update(todoId, dto);
 
-      expect(mockTodoRepository.findOneBy).toHaveBeenCalledWith({ id: '1' });
-      expect(mockTodoRepository.save).toHaveBeenCalledWith({ ...mockTodo, ...dto });
-      expect(result).toEqual({ ...mockTodo, ...dto });
+      expect(mockTodoRepository.findOneBy).toHaveBeenCalledWith({ id: todoId });
+      expect(mockTodoRepository.save).toHaveBeenCalledWith(createMockTodo(dto));
+      expect(result).toEqual(createMockTodo(dto));
+    });
+
+    it('should update done status only', async () => {
+      const dto = { done: true };
+      const result = await service.update(todoId, dto);
+
+      expect(mockTodoRepository.findOneBy).toHaveBeenCalledWith({ id: todoId });
+      expect(mockTodoRepository.save).toHaveBeenCalledWith(
+        createMockTodo({ done: true }),
+      );
+      expect(result).toEqual(createMockTodo({ done: true }));
     });
 
     it('should throw NotFoundException if todo not found', async () => {
       mockTodoRepository.findOneBy.mockResolvedValueOnce(null);
-      await expect(service.update('2', { title: 'Updated Todo' })).rejects.toThrow(`Todo with ID 2 not found`);
+
+      await expect(
+        service.update(missingId, { title: 'Updated Todo' }),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('remove', () => {
-    it('should remove a todo', async () => {
-      await service.remove('1');
+    it('should remove a todo and return confirmation message', async () => {
+      const result = await service.remove(todoId);
 
-      expect(mockTodoRepository.findOneBy).toHaveBeenCalledWith({ id: '1' });
-      expect(mockTodoRepository.remove).toHaveBeenCalledWith(mockTodo);
+      expect(mockTodoRepository.findOneBy).toHaveBeenCalledWith({ id: todoId });
+      expect(mockTodoRepository.remove).toHaveBeenCalledWith(createMockTodo());
+      expect(result).toEqual({
+        message: `Todo with ID ${todoId} has been removed`,
+      });
     });
 
     it('should throw NotFoundException if todo not found', async () => {
       mockTodoRepository.findOneBy.mockResolvedValueOnce(null);
-      await expect(service.remove('2')).rejects.toThrow(`Todo with ID 2 not found`);
+
+      await expect(service.remove(missingId)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

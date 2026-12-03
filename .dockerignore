@@ -1,0 +1,50 @@
+# Dependencies & build artifacts
+node_modules
+dist
+build
+*.tsbuildinfo
+
+# Git & editor files
+.git
+.gitignore
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+
+# Environment & secrets (never bake secrets into images)
+.env
+.env.*
+!.env.example
+
+# Tests & coverage
+test
+coverage
+.nyc_output
+**/*.spec.ts
+**/*.e2e-spec.ts
+vitest.config.ts
+vitest.config.e2e.ts
+
+# Linting, formatting & docs
+.oxlintrc.json
+.prettierrc
+README.md
+AGENTS.md
+
+# Docker files
+Dockerfile
+Dockerfile.*
+.dockerignore
+docker-compose*.yml
+
+# Local databases & logs
+*.sqlite
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.temp
+.tmp

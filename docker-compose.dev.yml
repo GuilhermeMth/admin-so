@@ -1,0 +1,16 @@
+# Override for local development with hot-reload:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+services:
+  api:
+    build:
+      target: development
+    environment:
+      NODE_ENV: development
+      DB_SYNCHRONIZE: 'true'
+    read_only: false
+    volumes:
+      - ./src:/app/src
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      - ./tsconfig.build.json:/app/tsconfig.build.json:ro
+      - ./nest-cli.json:/app/nest-cli.json:ro
