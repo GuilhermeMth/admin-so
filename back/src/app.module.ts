@@ -1,20 +1,23 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-import { TodoModule } from './todo/todo.module.js';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { createTypeOrmOptions } from './config/typeorm.config.js';
 import { HealthModule } from './health/health.module.js';
+import { TodoModule } from './todo/todo.module.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forRoot({
-      type: 'better-sqlite3',
-      database: process.env.NODE_ENV === 'test' ? ':memory:' : 'db.sqlite',
-      autoLoadEntities: true,
-      synchronize: true,
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: createTypeOrmOptions,
     }),
     TodoModule,
-    HealthModule
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [AppService],
