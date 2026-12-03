@@ -10,7 +10,7 @@ services:
       DB_SYNCHRONIZE: 'true'
     read_only: false
     volumes:
-      - ./src:/app/src
-      - ./tsconfig.json:/app/tsconfig.json:ro
-      - ./tsconfig.build.json:/app/tsconfig.build.json:ro
-      - ./nest-cli.json:/app/nest-cli.json:ro
+      - ./back/src:/app/src
+      - ./back/tsconfig.json:/app/tsconfig.json:ro
+      - ./back/tsconfig.build.json:/app/tsconfig.build.json:ro
+      - ./back/nest-cli.json:/app/nest-cli.json:ro

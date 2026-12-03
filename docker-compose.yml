@@ -1,7 +1,7 @@
 services:
   api:
     build:
-      context: .
+      context: ./back
       dockerfile: Dockerfile
       target: production
     container_name: admin-so-api
