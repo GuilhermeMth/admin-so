@@ -1,0 +1,23 @@
+services:
+  db:
+    restart: unless-stopped
+
+  back:
+    image: ghcr.io/${GITHUB_OWNER}/${REPO_NAME}-back:latest
+    restart: unless-stopped
+
+  front:
+    image: ghcr.io/${GITHUB_OWNER}/${REPO_NAME}-front:latest
+    restart: unless-stopped
+
+  prometheus:
+    restart: unless-stopped
+
+  grafana:
+    restart: unless-stopped
+
+  nginx:
+    ports:
+      - "80:80"
+      - "443:443"
+    restart: unless-stopped
