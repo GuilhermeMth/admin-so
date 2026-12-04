@@ -11,7 +11,7 @@ describe('AppService', () => {
     expect(service).toBeDefined();
   });
 
-  it('should return "Hello World!"', () => {
-    expect(service.getHello()).toBe('Hello World!');
+  it('should return "Olá Mundo"', () => {
+    expect(service.getHello()).toBe('Olá Mundo');
   });
 });
