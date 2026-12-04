@@ -276,13 +276,18 @@ jobs:
 
       - name: Deploy 6-container stack via SSH
         uses: appleboy/ssh-action@v1
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           host: ${{ secrets.VM_HOST }}
           username: ${{ secrets.VM_USER }}
           key: ${{ secrets.VM_SSH_KEY }}
+          envs: GHCR_USER,GHCR_TOKEN
           script_stop: true
           script: |
             cd "${{ secrets.VM_APP_DIR }}"
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             git fetch origin main
             git reset --hard origin/main
             docker compose -f docker-compose.yml -f docker-compose.prod.yml pull

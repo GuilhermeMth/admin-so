@@ -18,6 +18,7 @@ FROM base AS development
 ENV NODE_ENV=development
 COPY --chown=node:node --from=deps /app/node_modules ./node_modules
 COPY --chown=node:node . .
+RUN chown node:node /app
 USER node
 EXPOSE 5173
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
