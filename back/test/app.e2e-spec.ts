@@ -10,10 +10,20 @@ const NON_EXISTENT_UUID = '00000000-0000-4000-8000-000000000000';
 const INVALID_UUID = 'not-a-valid-uuid';
 
 describe('API (e2e)', () => {
-  let app: INestApplication<App>;
-  let dataSource: DataSource;
+  const externalApiUrl = process.env.API_URL?.replace(/\/$/, '');
+  let app: INestApplication<App> | undefined;
+  let dataSource: DataSource | undefined;
+  const createdIds: string[] = [];
+
+  const client = () =>
+    externalApiUrl ? request(externalApiUrl) : request(app!.getHttpServer());
+  const endpoint = (path: string) => (externalApiUrl ? path : `/api${path}`);
 
   beforeAll(async () => {
+    if (externalApiUrl) {
+      return;
+    }
+
     const moduleBuilder = Test.createTestingModule({
       imports: [AppModule],
     });
@@ -26,6 +36,7 @@ describe('API (e2e)', () => {
     const moduleFixture: TestingModule = await moduleBuilder.compile();
 
     app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api');
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -39,7 +50,19 @@ describe('API (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await dataSource.query('DELETE FROM todos');
+    if (dataSource) {
+      await dataSource.query('DELETE FROM todos');
+    }
+  });
+
+  afterEach(async () => {
+    if (externalApiUrl && createdIds.length > 0) {
+      for (const id of createdIds.splice(0)) {
+        await client().delete(endpoint(`/todo/${id}`));
+      }
+    } else {
+      createdIds.length = 0;
+    }
   });
 
   afterAll(async () => {
@@ -48,19 +71,19 @@ describe('API (e2e)', () => {
     }
   });
 
-  describe('GET /', () => {
+  describe('GET /api', () => {
     it('should return Hello World!', () => {
-      return request(app.getHttpServer())
-        .get('/')
+      return client()
+        .get(endpoint(''))
         .expect(200)
         .expect('Hello World!');
     });
   });
 
-  describe('GET /health', () => {
+  describe('GET /api/health', () => {
     it('should return the health status of the application and database', () => {
-      return request(app.getHttpServer())
-        .get('/health')
+      return client()
+        .get(endpoint('/health'))
         .expect(200)
         .expect((res) => {
           expect(res.body).toHaveProperty('status', 'ok');
@@ -71,86 +94,95 @@ describe('API (e2e)', () => {
     });
   });
 
-  describe('POST /todo', () => {
-    it('should create a new todo with default done=false and a UUID id', () => {
-      return request(app.getHttpServer())
-        .post('/todo')
-        .send({ title: 'Test Todo' })
-        .expect(201)
+  describe('GET /api/metrics', () => {
+    it('should return Prometheus metrics', () => {
+      return client()
+        .get(endpoint('/metrics'))
+        .expect(200)
+        .expect('Content-Type', /text\/plain/)
         .expect((res) => {
-          expect(res.body.id).toMatch(
-            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-          );
-          expect(res.body.title).toBe('Test Todo');
-          expect(res.body.done).toBe(false);
+          expect(res.text).toContain('# HELP');
+          expect(res.text).toContain('process_cpu_');
         });
+    });
+  });
+
+  describe('POST /api/todo', () => {
+    it('should create a new todo with default done=false and a UUID id', async () => {
+      const res = await client()
+        .post(endpoint('/todo'))
+        .send({ title: 'Test Todo' })
+        .expect(201);
+
+      createdIds.push(res.body.id as string);
+      expect(res.body.id).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      );
+      expect(res.body.title).toBe('Test Todo');
+      expect(res.body.done).toBe(false);
     });
 
     it('should reject empty title with 400', () => {
-      return request(app.getHttpServer())
-        .post('/todo')
-        .send({ title: '' })
-        .expect(400);
+      return client().post(endpoint('/todo')).send({ title: '' }).expect(400);
     });
 
     it('should reject missing title with 400', () => {
-      return request(app.getHttpServer())
-        .post('/todo')
-        .send({})
-        .expect(400);
+      return client().post(endpoint('/todo')).send({}).expect(400);
     });
 
     it('should reject non-string title with 400', () => {
-      return request(app.getHttpServer())
-        .post('/todo')
+      return client()
+        .post(endpoint('/todo'))
         .send({ title: 12345 })
         .expect(400);
     });
 
     it('should reject unknown properties with 400 (forbidNonWhitelisted)', () => {
-      return request(app.getHttpServer())
-        .post('/todo')
+      return client()
+        .post(endpoint('/todo'))
         .send({ title: 'Valid', extraField: 'not allowed' })
         .expect(400);
     });
   });
 
-  describe('GET /todo', () => {
-    it('should return an empty array when no todos exist', () => {
-      return request(app.getHttpServer())
-        .get('/todo')
-        .expect(200)
-        .expect([]);
+  describe('GET /api/todo', () => {
+    it('should return an array of todos', async () => {
+      const res = await client().get(endpoint('/todo')).expect(200);
+      expect(Array.isArray(res.body)).toBe(true);
+      if (!externalApiUrl) {
+        expect(res.body).toEqual([]);
+      }
     });
 
-    it('should return all created todos', async () => {
-      await request(app.getHttpServer())
-        .post('/todo')
+    it('should return created todos', async () => {
+      const first = await client()
+        .post(endpoint('/todo'))
         .send({ title: 'First Todo' })
         .expect(201);
-      await request(app.getHttpServer())
-        .post('/todo')
+      const second = await client()
+        .post(endpoint('/todo'))
         .send({ title: 'Second Todo' })
         .expect(201);
+      createdIds.push(first.body.id as string, second.body.id as string);
 
-      const res = await request(app.getHttpServer()).get('/todo').expect(200);
+      const res = await client().get(endpoint('/todo')).expect(200);
       expect(Array.isArray(res.body)).toBe(true);
-      expect(res.body).toHaveLength(2);
       expect(res.body.map((t: { title: string }) => t.title)).toEqual(
         expect.arrayContaining(['First Todo', 'Second Todo']),
       );
     });
   });
 
-  describe('GET /todo/:id', () => {
+  describe('GET /api/todo/:id', () => {
     it('should return a todo by id', async () => {
-      const created = await request(app.getHttpServer())
-        .post('/todo')
+      const created = await client()
+        .post(endpoint('/todo'))
         .send({ title: 'Find Me' })
         .expect(201);
+      createdIds.push(created.body.id as string);
 
-      return request(app.getHttpServer())
-        .get(`/todo/${created.body.id}`)
+      return client()
+        .get(endpoint(`/todo/${created.body.id}`))
         .expect(200)
         .expect((res) => {
           expect(res.body).toEqual(created.body);
@@ -158,8 +190,8 @@ describe('API (e2e)', () => {
     });
 
     it('should return 404 when todo does not exist', () => {
-      return request(app.getHttpServer())
-        .get(`/todo/${NON_EXISTENT_UUID}`)
+      return client()
+        .get(endpoint(`/todo/${NON_EXISTENT_UUID}`))
         .expect(404)
         .expect((res) => {
           expect(res.body.message).toContain(NON_EXISTENT_UUID);
@@ -167,21 +199,22 @@ describe('API (e2e)', () => {
     });
 
     it('should return 400 when id is not a valid UUID', () => {
-      return request(app.getHttpServer())
-        .get(`/todo/${INVALID_UUID}`)
+      return client()
+        .get(endpoint(`/todo/${INVALID_UUID}`))
         .expect(400);
     });
   });
 
-  describe('PATCH /todo/:id', () => {
+  describe('PATCH /api/todo/:id', () => {
     it('should update title and done status of an existing todo', async () => {
-      const created = await request(app.getHttpServer())
-        .post('/todo')
+      const created = await client()
+        .post(endpoint('/todo'))
         .send({ title: 'Initial Title' })
         .expect(201);
+      createdIds.push(created.body.id as string);
 
-      await request(app.getHttpServer())
-        .patch(`/todo/${created.body.id}`)
+      await client()
+        .patch(endpoint(`/todo/${created.body.id}`))
         .send({ title: 'Updated Title', done: true })
         .expect(200)
         .expect((res) => {
@@ -192,8 +225,8 @@ describe('API (e2e)', () => {
           });
         });
 
-      await request(app.getHttpServer())
-        .get(`/todo/${created.body.id}`)
+      await client()
+        .get(endpoint(`/todo/${created.body.id}`))
         .expect(200)
         .expect((res) => {
           expect(res.body.title).toBe('Updated Title');
@@ -202,13 +235,14 @@ describe('API (e2e)', () => {
     });
 
     it('should allow partial update of only done field', async () => {
-      const created = await request(app.getHttpServer())
-        .post('/todo')
+      const created = await client()
+        .post(endpoint('/todo'))
         .send({ title: 'Keep Title' })
         .expect(201);
+      createdIds.push(created.body.id as string);
 
-      return request(app.getHttpServer())
-        .patch(`/todo/${created.body.id}`)
+      return client()
+        .patch(endpoint(`/todo/${created.body.id}`))
         .send({ done: true })
         .expect(200)
         .expect((res) => {
@@ -218,53 +252,55 @@ describe('API (e2e)', () => {
     });
 
     it('should reject invalid done type with 400', async () => {
-      const created = await request(app.getHttpServer())
-        .post('/todo')
+      const created = await client()
+        .post(endpoint('/todo'))
         .send({ title: 'Type Check' })
         .expect(201);
+      createdIds.push(created.body.id as string);
 
-      return request(app.getHttpServer())
-        .patch(`/todo/${created.body.id}`)
+      return client()
+        .patch(endpoint(`/todo/${created.body.id}`))
         .send({ done: 'yes' })
         .expect(400);
     });
 
     it('should reject unknown fields on update with 400', async () => {
-      const created = await request(app.getHttpServer())
-        .post('/todo')
+      const created = await client()
+        .post(endpoint('/todo'))
         .send({ title: 'Whitelist Check' })
         .expect(201);
+      createdIds.push(created.body.id as string);
 
-      return request(app.getHttpServer())
-        .patch(`/todo/${created.body.id}`)
+      return client()
+        .patch(endpoint(`/todo/${created.body.id}`))
         .send({ unknown: true })
         .expect(400);
     });
 
     it('should return 404 when updating non-existent todo', () => {
-      return request(app.getHttpServer())
-        .patch(`/todo/${NON_EXISTENT_UUID}`)
+      return client()
+        .patch(endpoint(`/todo/${NON_EXISTENT_UUID}`))
         .send({ title: 'Nope' })
         .expect(404);
     });
 
     it('should return 400 when updating with invalid UUID', () => {
-      return request(app.getHttpServer())
-        .patch(`/todo/${INVALID_UUID}`)
+      return client()
+        .patch(endpoint(`/todo/${INVALID_UUID}`))
         .send({ title: 'Nope' })
         .expect(400);
     });
   });
 
-  describe('DELETE /todo/:id', () => {
+  describe('DELETE /api/todo/:id', () => {
     it('should delete an existing todo and return confirmation message', async () => {
-      const created = await request(app.getHttpServer())
-        .post('/todo')
+      const created = await client()
+        .post(endpoint('/todo'))
         .send({ title: 'Delete Me' })
         .expect(201);
 
-      await request(app.getHttpServer())
-        .delete(`/todo/${created.body.id}`)
+      await client()
+        .delete(endpoint(`/todo/${created.body.id}`))
         .expect(200)
         .expect((res) => {
           expect(res.body).toEqual({
@@ -272,20 +308,20 @@ describe('API (e2e)', () => {
           });
         });
 
-      await request(app.getHttpServer())
-        .get(`/todo/${created.body.id}`)
+      await client()
+        .get(endpoint(`/todo/${created.body.id}`))
         .expect(404);
     });
 
     it('should return 404 when deleting non-existent todo', () => {
-      return request(app.getHttpServer())
-        .delete(`/todo/${NON_EXISTENT_UUID}`)
+      return client()
+        .delete(endpoint(`/todo/${NON_EXISTENT_UUID}`))
         .expect(404);
     });
 
     it('should return 400 when deleting with invalid UUID', () => {
-      return request(app.getHttpServer())
-        .delete(`/todo/${INVALID_UUID}`)
+      return client()
+        .delete(endpoint(`/todo/${INVALID_UUID}`))
         .expect(400);
     });
   });
