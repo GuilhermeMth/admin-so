@@ -74,7 +74,7 @@ describe('API (e2e)', () => {
   describe('GET /api', () => {
     it('should return Hello World!', () => {
       return client()
-        .get(endpoint(''))
+        .get(endpoint('/'))
         .expect(200)
         .expect('Hello World!');
     });
