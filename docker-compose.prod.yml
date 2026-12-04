@@ -4,6 +4,9 @@ services:
 
   back:
     image: ghcr.io/${GITHUB_OWNER}/${REPO_NAME}-back:latest
+    environment:
+      NODE_ENV: production
+      DB_SYNCHRONIZE: "false"
     restart: unless-stopped
 
   front:

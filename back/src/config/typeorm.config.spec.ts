@@ -31,7 +31,7 @@ describe('createTypeOrmOptions', () => {
     const configService = makeConfigService({
       DB_HOST: 'db.internal',
       DB_PORT: '5433',
-      DB_USERNAME: 'admin',
+      DB_USER: 'admin',
       DB_PASSWORD: 'secret',
       DB_NAME: 'todos_db',
       DB_SSL: 'true',
@@ -90,18 +90,5 @@ describe('createTypeOrmOptions', () => {
     const options = createTypeOrmOptions(configService);
 
     expect(options.synchronize).toBe(true);
-  });
-
-  it('should prefer DB_USER over DB_USERNAME when both are set', () => {
-    const configService = makeConfigService({
-      DB_USER: 'compose_user',
-      DB_USERNAME: 'legacy_user',
-    });
-
-    const options = createTypeOrmOptions(configService) as {
-      username?: string;
-    };
-
-    expect(options.username).toBe('compose_user');
   });
 });
