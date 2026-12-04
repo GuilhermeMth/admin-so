@@ -1,0 +1,317 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  NODE_BACK_VERSION: "24.23.0"
+  PNPM_BACK_VERSION: "12.23.0"
+  NODE_FRONT_VERSION: "22.14.0"
+  PNPM_FRONT_VERSION: "9.15.9"
+
+jobs:
+  # Stage 1: Static analysis, tests and build
+  back-test:
+    name: 1. Test - Back-end
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: back
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_BACK_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_BACK_VERSION }}
+          cache: pnpm
+          cache-dependency-path: back/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint code
+        run: pnpm run lint
+
+      - name: Run unit tests with coverage
+        run: pnpm run test:cov
+
+      - name: Run E2E tests (in-memory)
+        run: pnpm run test:e2e
+
+      - name: Build application
+        run: pnpm run build
+
+  front-test:
+    name: 1. Test - Front-end
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_FRONT_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_FRONT_VERSION }}
+          cache: pnpm
+          cache-dependency-path: front/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint code
+        run: pnpm run lint
+
+      - name: Build application
+        run: pnpm run build
+
+  # Stage 2: Docker build and GHCR publish
+  back-image:
+    name: 2. Image - Back-end (GHCR)
+    runs-on: ubuntu-latest
+    needs: [back-test]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}-back
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./back
+          file: ./back/Dockerfile
+          target: production
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  front-image:
+    name: 2. Image - Front-end (GHCR)
+    runs-on: ubuntu-latest
+    needs: [front-test]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}-front
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./front
+          file: ./front/Dockerfile
+          target: production
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Stage 3: Full-stack integration test with Docker Compose
+  integration-test:
+    name: 3. Integration Test (Docker Compose)
+    runs-on: ubuntu-latest
+    needs: [back-image, front-image]
+    env:
+      API_URL: https://localhost/api
+      NODE_TLS_REJECT_UNAUTHORIZED: "0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_BACK_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_BACK_VERSION }}
+          cache: pnpm
+          cache-dependency-path: back/pnpm-lock.yaml
+
+      - name: Prepare .env and self-signed TLS certificates
+        run: |
+          cp .env.example .env
+          mkdir -p nginx/certs
+          openssl req -x509 -nodes -days 1 -newkey rsa:2048 \
+            -keyout nginx/certs/cert.key \
+            -out nginx/certs/cert.crt \
+            -subj "/CN=localhost"
+
+      - name: Start Docker Compose stack
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+
+      - name: Wait for API healthcheck
+        run: |
+          for i in $(seq 1 40); do
+            if curl -kfsS https://localhost/api/health | grep -q '"status":"ok"'; then
+              echo "API healthcheck passed."
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Timed out waiting for /api/health."
+          exit 1
+
+      - name: Verify HTTP to HTTPS redirect
+        run: |
+          curl -sSI http://localhost/api/health | grep -iE '^HTTP/.* 301'
+          curl -sSI http://localhost/api/health | grep -iE '^location: https://'
+
+      - name: Verify Front-end and Grafana routes
+        run: |
+          curl -kfsS https://localhost/ >/dev/null
+          curl -kfsS https://localhost/grafana/api/health >/dev/null
+
+      - name: Run E2E integration suite (health, metrics & CRUD)
+        working-directory: back
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test:e2e
+
+      - name: Print container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml logs --tail=100
+
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v
+
+  # Stage 4: Deploy to Render (main branch only)
+  deploy:
+    name: 4. Deploy - Production (Render)
+    runs-on: ubuntu-latest
+    needs: [integration-test]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: production
+
+    steps:
+      - name: Validate deploy secrets
+        env:
+          RENDER_BACK_DEPLOY_HOOK_URL: ${{ secrets.RENDER_BACK_DEPLOY_HOOK_URL }}
+          APP_PUBLIC_URL: ${{ secrets.APP_PUBLIC_URL }}
+        run: |
+          if [ -z "$RENDER_BACK_DEPLOY_HOOK_URL" ] || [ -z "$APP_PUBLIC_URL" ]; then
+            echo "Missing required secrets: RENDER_BACK_DEPLOY_HOOK_URL and APP_PUBLIC_URL."
+            exit 1
+          fi
+
+      - name: Trigger Back-end deploy on Render
+        env:
+          RENDER_BACK_DEPLOY_HOOK_URL: ${{ secrets.RENDER_BACK_DEPLOY_HOOK_URL }}
+        run: curl -fsS -X POST "$RENDER_BACK_DEPLOY_HOOK_URL"
+
+      - name: Trigger Front-end deploy on Render (optional)
+        env:
+          RENDER_FRONT_DEPLOY_HOOK_URL: ${{ secrets.RENDER_FRONT_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_FRONT_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_FRONT_DEPLOY_HOOK_URL"
+          else
+            echo "RENDER_FRONT_DEPLOY_HOOK_URL not set; skipping Front-end hook."
+          fi
+
+  # Stage 5: Post-deploy verification against public HTTPS URL
+  post-deploy-test:
+    name: 5. Post-Deploy Verification (HTTPS)
+    runs-on: ubuntu-latest
+    needs: [deploy]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    env:
+      APP_PUBLIC_URL: ${{ secrets.APP_PUBLIC_URL }}
+
+    steps:
+      - name: Verify HTTP to HTTPS redirect on public URL
+        run: |
+          BASE_URL="${APP_PUBLIC_URL%/}"
+          HTTP_URL="${BASE_URL/https:\/\//http://}"
+          curl -sSI "${HTTP_URL}/api/health" | grep -iE '^HTTP/.* (301|308)'
+          curl -sSI "${HTTP_URL}/api/health" | grep -iE '^location: https://'
+
+      - name: Verify /api/health on public HTTPS URL
+        run: |
+          BASE_URL="${APP_PUBLIC_URL%/}"
+          for i in $(seq 1 30); do
+            if curl -fsS "${BASE_URL}/api/health" | grep -q '"status":"ok"'; then
+              echo "Post-deploy healthcheck passed: ${BASE_URL}/api/health"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Post-deploy healthcheck failed: ${BASE_URL}/api/health"
+          exit 1
