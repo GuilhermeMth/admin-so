@@ -72,11 +72,11 @@ describe('API (e2e)', () => {
   });
 
   describe('GET /api', () => {
-    it('should return Olá Mundo!', () => {
+    it('should return Olá Mundo', () => {
       return client()
         .get(endpoint('/'))
         .expect(200)
-        .expect('Olá Mundo!');
+        .expect('Olá Mundo');
     });
   });
 
