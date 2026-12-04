@@ -18,12 +18,10 @@ O objetivo do projeto é demonstrar uma arquitetura moderna separada em camadas 
 
 ## 3. Endereço da Aplicação em HTTPS
 
-- **Aplicação (Produção — Render HTTPS):** `https://admin-so-back.onrender.com/api/health` *(atualizar com a URL definitiva após aplicar o Blueprint `render.yaml` na Render)*
-- **Front-end (Produção — Render HTTPS):** `https://admin-so-front.onrender.com` *(atualizar após o deploy na Render)*
-- **Ambiente local (Docker Compose com HTTPS):**
-  - Aplicação: `https://localhost`
-  - API Healthcheck: `https://localhost/api/health`
-  - Monitoramento (Grafana): `https://localhost/grafana/`
+- **Aplicação (Produção — Azure VM HTTPS):** `https://admin-so-ifpe.canadacentral.cloudapp.azure.com`
+- **API Healthcheck (Produção):** `https://admin-so-ifpe.canadacentral.cloudapp.azure.com/api/health`
+- **Painel de Monitoramento (Grafana HTTPS, protegido por senha):** `https://admin-so-ifpe.canadacentral.cloudapp.azure.com/grafana/`
+- **Ambiente local (Docker Compose com HTTPS):** `https://localhost` e `https://localhost/grafana/`
 
 ---
 
@@ -72,7 +70,7 @@ flowchart TD
 | **Proxy & Static Server** | Nginx / `nginx-unprivileged` | `1.27.4-alpine` |
 | **Monitoramento** | Prometheus / Grafana | `v2.54.1` / `11.2.2` |
 | **CI/CD & Registry** | GitHub Actions / GHCR (`ghcr.io`) | Actions v4 / Buildx v3 / Build-Push v6 |
-| **Deploy (PaaS)** | Render (Blueprint `render.yaml`) | Plano Free (HTTPS Let's Encrypt automático) |
+| **Deploy (Nuvem)** | Azure VM (Ubuntu 24.04 LTS) + Certbot (Let's Encrypt) | Azure for Students (`canadacentral`) |
 
 ---
 
@@ -194,8 +192,8 @@ A pipeline está definida em [`.github/workflows/ci-cd.yml`](./.github/workflows
 | **2. Imagens** | `back-image` | Constrói `back/Dockerfile` (`production`) com Buildx + cache GHA; em `main`, faz push no GHCR com tags `<sha>` e `latest` | PR (`push: false`) e `main` (`push: true`) |
 | **2. Imagens** | `front-image` | Constrói `front/Dockerfile` (`production`) com Buildx + cache GHA; em `main`, faz push no GHCR com tags `<sha>` e `latest` | PR (`push: false`) e `main` (`push: true`) |
 | **3. Integração** | `integration-test` | Sobe toda a stack com Docker Compose no runner, valida redirecionamento `HTTP → HTTPS`, Front-end, Grafana e executa a suíte E2E completa (`/api/health`, `/api/metrics` e CRUD real no PostgreSQL) | PR e `main` |
-| **4. Deploy** | `deploy` | Valida segredos obrigatórios e aciona os Deploy Hooks da Render para atualizar os containers em produção | Somente `push` na `main` |
-| **5. Pós-deploy** | `post-deploy-test` | Valida redirecionamento `HTTP → HTTPS` (`301`/`308`) e `GET /api/health` retornando HTTP `200` com `"status":"ok"` na URL pública HTTPS | Somente `push` na `main` |
+| **4. Deploy** | `deploy` | Conecta via SSH na VM Azure (`appleboy/ssh-action`), sincroniza `main` e executa `docker compose -f docker-compose.yml -f docker-compose.prod.yml pull && up -d` | Somente `push` na `main` |
+| **5. Pós-deploy** | `post-deploy-test` | Valida redirecionamento `HTTP → HTTPS` (`301`/`308`), `/api/health` (`"status":"ok"`), Front-end (`/`) e Grafana (`/grafana/api/health`) na URL pública HTTPS | Somente `push` na `main` |
 
 Qualquer falha em lint, testes, build, integração, deploy ou healthcheck pós-deploy encerra o workflow com erro (`exit 1`).
 
@@ -237,16 +235,18 @@ pnpm --dir front run build
 
 ## 12. Deploy
 
-- **Plataforma:** **Render** (PaaS — plano Free), provisionada de forma declarativa pelo Blueprint [`render.yaml`](./render.yaml).
-- **Recursos criados na Render:**
-  - Banco gerenciado `admin-so-db` (PostgreSQL 16).
-  - Serviço web `admin-so-back` usando a imagem pública `ghcr.io/guilhermemth/admin-so-back:latest` com healthcheck em `/api/health`, `DB_SSL=true` e `DATABASE_URL` injetada automaticamente.
-  - Serviço web `admin-so-front` usando a imagem pública `ghcr.io/guilhermemth/admin-so-front:latest` com healthcheck em `/healthz`.
-- **HTTPS e segurança:** a Render entrega automaticamente certificado TLS válido (Let's Encrypt) e redirecionamento `HTTP → HTTPS`, sem exposição direta do banco nem chaves no repositório.
+- **Infraestrutura:** VM Linux (**Ubuntu 24.04 LTS**, `Standard_B2als_v2`) na **Microsoft Azure** (região `canadacentral`, assinatura **Azure for Students**), com DNS público `admin-so-ifpe.canadacentral.cloudapp.azure.com`.
+- **Endurecimento da VM (Unidade 1 / R5):**
+  - Usuário comum com `sudo` (`azureuser`), autenticação exclusivamente por chave SSH (`PasswordAuthentication no`) e `PermitRootLogin no`.
+  - Firewall (NSG da Azure + UFW na VM) liberando **apenas as portas `22`, `80` e `443`**.
+  - Certificado TLS válido emitido via **Let's Encrypt (Certbot)** e montado em `/opt/admin-so/nginx/certs/`, com redirecionamento automático `HTTP (80) → HTTPS (443)` no Nginx.
+- **Execução na VM:** os 6 containers (`nginx`, `front`, `back`, `db`, `prometheus`, `grafana`) sobem via `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d` puxando as imagens do GHCR.
 - **GitHub Secrets necessários** (*Settings → Secrets and variables → Actions* — apenas os nomes):
-  - `RENDER_BACK_DEPLOY_HOOK_URL` *(obrigatório)*: Deploy Hook do serviço `admin-so-back` na Render.
-  - `APP_PUBLIC_URL` *(obrigatório)*: URL pública HTTPS da aplicação na Render.
-  - `RENDER_FRONT_DEPLOY_HOOK_URL` *(opcional)*: Deploy Hook do serviço `admin-so-front` na Render.
+  - `VM_HOST`: endereço DNS/IP público da VM Azure.
+  - `VM_USER`: usuário SSH da VM (`azureuser`).
+  - `VM_SSH_KEY`: chave privada SSH (Ed25519) autorizada na VM.
+  - `VM_APP_DIR`: diretório da aplicação na VM (`/opt/admin-so`).
+  - `APP_PUBLIC_URL`: URL pública HTTPS (`https://admin-so-ifpe.canadacentral.cloudapp.azure.com`).
 
 ---
 
@@ -266,8 +266,8 @@ pnpm --dir front run build
 - **Multi-stage builds + usuários não-root (`node` e `nginx-unprivileged`) + `dumb-init`:** removem ferramentas de compilação da imagem final, evitam execução como `root` e garantem encerramento gracioso (`SIGTERM` + `app.enableShutdownHooks()`).
 - **Separação `01-schema.sql` (base) e `02-seed.sql` (apenas dev):** garante criação idempotente da tabela em produção sem poluir o banco produtivo com dados fictícios de desenvolvimento.
 - **`pg-mem` para E2E isolados + suporte a `API_URL` para integração:** permite rodar a mesma suíte E2E tanto em segundos sem banco externo quanto contra a stack completa no Docker Compose.
-- **Render (PaaS Free):** entrega HTTPS Let's Encrypt pronto, PostgreSQL gerenciado e deploy automatizado por Deploy Hook sem risco de cobrança inesperada.
-- **O que faríamos diferente em maior escala:** substituir `DB_SYNCHRONIZE` por migrations versionadas do TypeORM, adicionar alertas no Alertmanager, usar um domínio próprio com TLS ponta a ponta e incluir testes unitários/E2E de interface no front-end (Playwright/Vitest).
+- **VM Linux na Azure (Azure for Students) + Let's Encrypt:** permite executar exatamente os mesmos 6 containers do `docker-compose.prod.yml` na nuvem, atrás do proxy reverso Nginx com certificado TLS válido gratuito e aplicando o endurecimento da Unidade 1 (SSH por chave, `PermitRootLogin no`, firewall 22/80/443).
+- **O que faríamos diferente em maior escala:** substituir `DB_SYNCHRONIZE` por migrations versionadas do TypeORM, adicionar alertas no Alertmanager, usar banco gerenciado com backups automáticos e incluir testes E2E de interface no front-end (Playwright).
 
 ---
 
@@ -287,10 +287,13 @@ pnpm --dir front run build
 
 ## 16. Custos e Limpeza
 
-- **Custos na nuvem:** todos os serviços configurados em [`render.yaml`](./render.yaml) utilizam o **plano Free** da Render (**\$0/mês**). Os Web Services gratuitos hibernam após 15 minutos de inatividade e o banco PostgreSQL gratuito possui limite de armazenamento/retenção definido pela plataforma.
-- **Como desligar e limpar recursos na nuvem após a avaliação:**
-  1. Acesse o painel da **Render** → selecione o Blueprint ou cada serviço (`admin-so-front`, `admin-so-back`, `admin-so-db`).
-  2. Em **Settings** de cada recurso, clique em **Delete Web Service** / **Delete Database** para remover tudo definitivamente.
+- **O que consome recursos na nuvem:** a VM `vm-admin-so` (`Standard_B2als_v2`), o disco gerenciado e o IP público Standard no Resource Group `rg-admin-so` (cobertos pelos créditos gratuitos de US\$100 do **Azure for Students**).
+- **Como desligar e destruir todos os recursos na Azure após a avaliação:**
+
+```bash
+az group delete --name rg-admin-so --yes --no-wait
+```
+
 - **Como limpar o ambiente local (containers, redes e volumes):**
 
 ```bash
@@ -302,5 +305,5 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v
 ## 17. Contribuição de Cada Integrante
 
 - **Caio Vinícius (`@Vini1227`):** reorganização do monorepo (`back/`), criação completa do front-end em React + Vite + TypeScript (`front/`), `front/Dockerfile` multi-stage com `nginx-unprivileged`, `front/.dockerignore`, CI/GHCR inicial do front e revisões cruzadas de PRs.
-- **Guilherme Matheus (`@GuilhermeMth`):** implementação da API NestJS, migração de SQLite para PostgreSQL com TypeORM e UUID, endpoint `/api/metrics` (Prometheus), `back/Dockerfile`, `back/db/01-schema.sql` e `02-seed.sql`, expansão dos testes unitários (45) e E2E com `API_URL` (22), padronização dos contratos/arquivos, pipeline CI/CD completa (`.github/workflows/ci-cd.yml`), Blueprint `render.yaml`, documentação e revisões cruzadas de PRs.
+- **Guilherme Matheus (`@GuilhermeMth`):** implementação da API NestJS, migração de SQLite para PostgreSQL com TypeORM e UUID, endpoint `/api/metrics` (Prometheus), `back/Dockerfile`, `back/db/01-schema.sql` e `02-seed.sql`, expansão dos testes unitários (45) e E2E com `API_URL` (22), padronização dos contratos/arquivos, pipeline CI/CD completa (`.github/workflows/ci-cd.yml`), provisionamento da VM Azure + Let's Encrypt HTTPS, documentação e revisões cruzadas de PRs.
 - **Hatus Luiz (`@HatusLuiz`):** estruturação do `docker-compose.yml`, `docker-compose.dev.yml` e `docker-compose.prod.yml`, proxy reverso Nginx com redirecionamento HTTP → HTTPS (`nginx/reverse-proxy.conf`), stack de monitoramento com Prometheus e Grafana provisionado (`monitoring/`), documentação inicial de arquitetura/infra e revisões/merges de PRs.
