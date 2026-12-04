@@ -252,9 +252,9 @@ jobs:
         if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v
 
-  # Stage 4: Deploy to Render (main branch only)
+  # Stage 4: Deploy to Azure VM via SSH (main branch only)
   deploy:
-    name: 4. Deploy - Production (Render)
+    name: 4. Deploy - Production (Azure VM)
     runs-on: ubuntu-latest
     needs: [integration-test]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -263,28 +263,30 @@ jobs:
     steps:
       - name: Validate deploy secrets
         env:
-          RENDER_BACK_DEPLOY_HOOK_URL: ${{ secrets.RENDER_BACK_DEPLOY_HOOK_URL }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_APP_DIR: ${{ secrets.VM_APP_DIR }}
           APP_PUBLIC_URL: ${{ secrets.APP_PUBLIC_URL }}
         run: |
-          if [ -z "$RENDER_BACK_DEPLOY_HOOK_URL" ] || [ -z "$APP_PUBLIC_URL" ]; then
-            echo "Missing required secrets: RENDER_BACK_DEPLOY_HOOK_URL and APP_PUBLIC_URL."
+          if [ -z "$VM_HOST" ] || [ -z "$VM_USER" ] || [ -z "$VM_SSH_KEY" ] || [ -z "$VM_APP_DIR" ] || [ -z "$APP_PUBLIC_URL" ]; then
+            echo "Missing required secrets: VM_HOST, VM_USER, VM_SSH_KEY, VM_APP_DIR, APP_PUBLIC_URL."
             exit 1
           fi
 
-      - name: Trigger Back-end deploy on Render
-        env:
-          RENDER_BACK_DEPLOY_HOOK_URL: ${{ secrets.RENDER_BACK_DEPLOY_HOOK_URL }}
-        run: curl -fsS -X POST "$RENDER_BACK_DEPLOY_HOOK_URL"
-
-      - name: Trigger Front-end deploy on Render (optional)
-        env:
-          RENDER_FRONT_DEPLOY_HOOK_URL: ${{ secrets.RENDER_FRONT_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -n "$RENDER_FRONT_DEPLOY_HOOK_URL" ]; then
-            curl -fsS -X POST "$RENDER_FRONT_DEPLOY_HOOK_URL"
-          else
-            echo "RENDER_FRONT_DEPLOY_HOOK_URL not set; skipping Front-end hook."
-          fi
+      - name: Deploy 6-container stack via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script_stop: true
+          script: |
+            cd "${{ secrets.VM_APP_DIR }}"
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans
 
   # Stage 5: Post-deploy verification against public HTTPS URL
   post-deploy-test:
@@ -303,15 +305,19 @@ jobs:
           curl -sSI "${HTTP_URL}/api/health" | grep -iE '^HTTP/.* (301|308)'
           curl -sSI "${HTTP_URL}/api/health" | grep -iE '^location: https://'
 
-      - name: Verify /api/health on public HTTPS URL
+      - name: Verify /api/health, Front-end and Grafana on public HTTPS URL
         run: |
           BASE_URL="${APP_PUBLIC_URL%/}"
           for i in $(seq 1 30); do
             if curl -fsS "${BASE_URL}/api/health" | grep -q '"status":"ok"'; then
-              echo "Post-deploy healthcheck passed: ${BASE_URL}/api/health"
+              echo "API healthcheck passed: ${BASE_URL}/api/health"
+              curl -fsS "${BASE_URL}/" >/dev/null
+              echo "Front-end check passed: ${BASE_URL}/"
+              curl -fsS "${BASE_URL}/grafana/api/health" >/dev/null
+              echo "Grafana check passed: ${BASE_URL}/grafana/api/health"
               exit 0
             fi
             sleep 5
           done
-          echo "Post-deploy healthcheck failed: ${BASE_URL}/api/health"
+          echo "Post-deploy verification failed: ${BASE_URL}/api/health"
           exit 1
