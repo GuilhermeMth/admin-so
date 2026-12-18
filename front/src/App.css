@@ -1,3 +1,5 @@
+@import '../theme.css';
+
 .page {
   min-height: 100vh;
   padding: 2.5rem 1rem;
@@ -9,7 +11,7 @@
 .card {
   width: 100%;
   max-width: 720px;
-  background: #ffffff;
+  background: var(--card-bg, #ffffff);
   border: 1px solid #e2e8f0;
   border-radius: 16px;
   padding: 1.75rem;

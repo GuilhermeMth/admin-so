@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin SO — Apresentação Final | Administração Avançada de SO</title>
+  <title>Admin SO — Arquitetura, CI/CD &amp; Observabilidade</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -467,64 +467,15 @@
       color: var(--muted);
     }
 
-    /* Footer HUD */
-    .hud {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 54px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 2rem;
-      background: rgba(5, 8, 20, 0.72);
-      backdrop-filter: blur(10px);
-      border-top: 1px solid rgba(148, 163, 184, 0.12);
-      z-index: 20;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
-
+    /* Progress Bar */
     .progress-bar {
       position: fixed;
       left: 0;
-      bottom: 54px;
-      height: 3px;
+      bottom: 0;
+      height: 4px;
       background: linear-gradient(90deg, var(--accent), var(--accent-2));
       transition: width 0.3s ease;
       z-index: 21;
-    }
-
-    .hud-controls {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .hud-btn {
-      background: rgba(30, 41, 59, 0.85);
-      color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 8px;
-      padding: 0.32rem 0.68rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
-
-    .hud-btn:hover {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: rgba(56, 189, 248, 0.5);
-    }
-
-    .slide-counter {
-      font-family: var(--font-mono);
-      font-weight: 700;
-      color: #e2e8f0;
-      min-width: 64px;
-      text-align: center;
     }
 
     /* Overview mode */
@@ -605,7 +556,7 @@
 
     @media print {
       html, body { overflow: visible; height: auto; background: #0b1120; }
-      .hud, .progress-bar { display: none; }
+      .progress-bar { display: none; }
       .slide {
         position: relative;
         opacity: 1 !important;
@@ -623,8 +574,8 @@
     <section class="slide active" data-title="Capa">
       <div class="slide-inner">
         <div class="eyebrow">
-          <span class="pill">IFPE • Administração Avançada de SO</span>
-          <span>Apresentação Final • 10–15 min</span>
+          <span class="pill">Admin SO</span>
+          <span>Arquitetura, CI/CD &amp; Observabilidade</span>
         </div>
         <h1>Admin SO</h1>
         <p class="subtitle">
@@ -935,29 +886,13 @@
 
   </div>
 
-  <!-- Progress & HUD -->
+  <!-- Progress Bar -->
   <div class="progress-bar" id="progress"></div>
-  <footer class="hud">
-    <div><strong>Admin SO</strong> • Apresentação Final • <span id="slide-title">Capa</span></div>
-    <div class="hud-controls">
-      <button class="hud-btn" onclick="prevSlide()" title="Anterior (←)">← Anterior</button>
-      <span class="slide-counter" id="counter">01 / 05</span>
-      <button class="hud-btn" onclick="nextSlide()" title="Próximo (→ / Espaço)">Próximo →</button>
-      <button class="hud-btn" onclick="toggleOverview()" title="Visão geral (O)">Visão Geral (O)</button>
-      <button class="hud-btn" onclick="toggleFullscreen()" title="Tela cheia (F)">Tela Cheia (F)</button>
-    </div>
-  </footer>
 
   <script>
     const slides = Array.from(document.querySelectorAll(".slide"));
-    const counterEl = document.getElementById("counter");
-    const titleEl = document.getElementById("slide-title");
     const progressEl = document.getElementById("progress");
     let current = 0;
-
-    function pad(n) {
-      return String(n).padStart(2, "0");
-    }
 
     function updateSlides() {
       slides.forEach((slide, index) => {
@@ -969,8 +904,6 @@
         }
       });
 
-      counterEl.textContent = `${pad(current + 1)} / ${pad(slides.length)}`;
-      titleEl.textContent = slides[current].dataset.title || "";
       progressEl.style.width = `${((current + 1) / slides.length) * 100}%`;
       history.replaceState(null, "", `#${current + 1}`);
     }

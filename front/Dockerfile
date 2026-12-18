@@ -29,7 +29,7 @@ FROM base AS build
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json ./
+COPY package.json index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json theme.css ./
 COPY src ./src
 RUN pnpm build
 
