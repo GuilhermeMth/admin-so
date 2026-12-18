@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin SO — Apresentação Final | Administração Avançada de SO</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-elevated: #111827;
+      --card: rgba(17, 24, 39, 0.78);
+      --card-border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --accent-3: #a78bfa;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --code-bg: #0f172a;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 15% 15%, #172554 0%, #0b1120 45%, #050814 100%);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Deck container */
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 3.2rem 4.5rem 4.2rem;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(36px) scale(0.985);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0) scale(1);
+    }
+
+    .slide.prev {
+      transform: translateX(-36px) scale(0.985);
+    }
+
+    .slide-inner {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    /* Typography */
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      margin-bottom: 0.65rem;
+    }
+
+    .eyebrow .pill {
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 4.6vw, 4rem);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #ffffff 0%, #bae6fd 55%, #6ee7b7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 1rem;
+    }
+
+    h2 {
+      font-size: clamp(1.75rem, 3vw, 2.5rem);
+      font-weight: 750;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.55rem;
+    }
+
+    .subtitle {
+      font-size: clamp(1rem, 1.4vw, 1.22rem);
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 820px;
+      margin-bottom: 1.6rem;
+    }
+
+    h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 0.6rem;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    p, li {
+      font-size: 0.96rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    ul li {
+      position: relative;
+      padding-left: 1.15rem;
+    }
+
+    ul li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    ul.green li::before { color: var(--accent-2); }
+    ul.purple li::before { color: var(--accent-3); }
+    ul.warn li::before { color: var(--warn); }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #7dd3fc;
+      padding: 0.12rem 0.4rem;
+      border-radius: 6px;
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.55;
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 0.9rem 1.1rem;
+      overflow-x: auto;
+      color: #e2e8f0;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+
+    /* Grids & Cards */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.85rem; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 1.2rem 1.35rem;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    .card.accent-top { border-top: 3px solid var(--accent); }
+    .card.green-top { border-top: 3px solid var(--accent-2); }
+    .card.purple-top { border-top: 3px solid var(--accent-3); }
+    .card.warn-top { border-top: 3px solid var(--warn); }
+    .card.danger-top { border-top: 3px solid var(--danger); }
+
+    ul.danger li::before { color: var(--danger); }
+
+    .demo-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+      margin-top: 1.15rem;
+      padding: 1rem 1.3rem;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(52, 211, 153, 0.12));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .demo-banner strong {
+      color: #ffffff;
+    }
+
+    .demo-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #06281e;
+      background: var(--accent-2);
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      margin-bottom: 0.35rem;
+    }
+
+    .demo-link {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 0.95rem;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .demo-link:hover {
+      background: rgba(56, 189, 248, 0.2);
+      text-decoration: none;
+    }
+
+    .kpi {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .kpi-value {
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .kpi-value.cyan { color: var(--accent); }
+    .kpi-value.green { color: var(--accent-2); }
+    .kpi-value.purple { color: var(--accent-3); }
+    .kpi-value.warn { color: var(--warn); }
+
+    .kpi-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+    }
+
+    /* Badges */
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.8rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.32rem 0.72rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0;
+    }
+
+    .badge.cyan { border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; background: rgba(56, 189, 248, 0.1); }
+    .badge.green { border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; background: rgba(52, 211, 153, 0.1); }
+    .badge.purple { border-color: rgba(167, 139, 250, 0.45); color: #c4b5fd; background: rgba(167, 139, 250, 0.1); }
+    .badge.warn { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; background: rgba(251, 191, 36, 0.1); }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.6rem 0.8rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    th {
+      color: var(--accent);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    /* Architecture SVG wrapper */
+    .arch-box {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .arch-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Pipeline arrows */
+    .stage-card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .stage-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    .stage-card.green .stage-num {
+      background: rgba(52, 211, 153, 0.18);
+      color: var(--accent-2);
+      border-color: rgba(52, 211, 153, 0.4);
+    }
+
+    .stage-card.purple .stage-num {
+      background: rgba(167, 139, 250, 0.18);
+      color: var(--accent-3);
+      border-color: rgba(167, 139, 250, 0.4);
+    }
+
+    .stage-meta {
+      margin-top: auto;
+      padding-top: 0.45rem;
+      border-top: 1px dashed rgba(148, 163, 184, 0.2);
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* Demo checklist */
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.9rem;
+      padding: 0.95rem 1.15rem;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .check-item:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .check-item.done {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(6, 78, 59, 0.22);
+    }
+
+    .check-box {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 2px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: var(--accent);
+      margin-top: 0.1rem;
+    }
+
+    .check-item.done .check-box {
+      background: var(--accent-2);
+      border-color: var(--accent-2);
+      color: #06281e;
+    }
+
+    .check-item.done .check-title {
+      text-decoration: line-through;
+      color: #a7f3d0;
+    }
+
+    .check-title {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #f8fafc;
+      margin-bottom: 0.18rem;
+    }
+
+    .check-desc {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    /* Footer HUD */
+    .hud {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      background: rgba(5, 8, 20, 0.72);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+      z-index: 20;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .progress-bar {
+      position: fixed;
+      left: 0;
+      bottom: 54px;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.3s ease;
+      z-index: 21;
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .hud-btn {
+      background: rgba(30, 41, 59, 0.85);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 0.32rem 0.68rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .slide-counter {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #e2e8f0;
+      min-width: 64px;
+      text-align: center;
+    }
+
+    /* Overview mode */
+    body.overview-mode .deck {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 1.25rem;
+      padding: 2rem 2rem 5rem;
+      overflow-y: auto;
+      height: 100vh;
+    }
+
+    body.overview-mode .slide {
+      position: relative;
+      inset: auto;
+      opacity: 1;
+      pointer-events: auto;
+      transform: none !important;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.92);
+      padding: 1.2rem;
+      height: 220px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    body.overview-mode .slide.active {
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+
+    body.overview-mode .slide-inner {
+      transform: scale(0.45);
+      transform-origin: top left;
+      width: 220%;
+      pointer-events: none;
+    }
+
+    /* Cover specifics */
+    .cover-meta {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .member-card {
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 1rem 1.15rem;
+    }
+
+    .member-name {
+      font-weight: 700;
+      font-size: 1.02rem;
+      color: #ffffff;
+    }
+
+    .member-handle {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      margin-bottom: 0.35rem;
+    }
+
+    .member-role {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 960px) {
+      .slide { padding: 1.8rem 1.5rem 4.2rem; }
+      .grid-2, .grid-3, .grid-4, .grid-5, .cover-meta { grid-template-columns: 1fr; }
+      .demo-banner { flex-direction: column; align-items: flex-start; }
+    }
+
+    @media print {
+      html, body { overflow: visible; height: auto; background: #0b1120; }
+      .hud, .progress-bar { display: none; }
+      .slide {
+        position: relative;
+        opacity: 1 !important;
+        transform: none !important;
+        page-break-after: always;
+        min-height: 100vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: CAPA -->
+    <section class="slide active" data-title="Capa">
+      <div class="slide-inner">
+        <div class="eyebrow">
+          <span class="pill">IFPE • Administração Avançada de SO</span>
+          <span>Apresentação Final • 10–15 min</span>
+        </div>
+        <h1>Admin SO</h1>
+        <p class="subtitle">
+          Do commit à nuvem sem trabalho manual: como <strong>Docker</strong>, <strong>GitHub Actions (CI/CD)</strong>, <strong>Azure</strong> e <strong>Prometheus + Grafana</strong> eliminam deploys manuais, retrabalho em testes e falhas de ambiente.
+        </p>
+
+        <div class="badges">
+          <span class="badge cyan">Foco: Automação &amp; Entrega Contínua</span>
+          <span class="badge green">Produção HTTPS: admin-so-ifpe.canadacentral.cloudapp.azure.com</span>
+          <span class="badge purple">6 Containers • Rede Isolada</span>
+          <span class="badge warn">67 Testes Automatizados (100% cov)</span>
+        </div>
+
+        <div class="cover-meta">
+          <div class="member-card">
+            <div class="member-name">Caio Vinícius</div>
+            <div class="member-handle">@Vini1227</div>
+            <div class="member-role">Front-end React + Vite, Dockerfile unprivileged e CI inicial</div>
+          </div>
+          <div class="member-card">
+            <div class="member-name">Guilherme Matheus</div>
+            <div class="member-handle">@GuilhermeMth</div>
+            <div class="member-role">Back-end NestJS, PostgreSQL, 67 testes, CI/CD e VM Azure</div>
+          </div>
+          <div class="member-card">
+            <div class="member-name">Hatus Luiz</div>
+            <div class="member-handle">@HatusLuiz</div>
+            <div class="member-role">Docker Compose (dev/prod), Nginx HTTPS, Prometheus e Grafana</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: PROBLEMÁTICA VS SOLUÇÃO + EXPERIMENTO INICIAL -->
+    <section class="slide" data-title="Problema, Solução e Gatilho">
+      <div class="slide-inner">
+        <div class="eyebrow"><span class="pill">01</span> Problemática &amp; Solução</div>
+        <h2>Por que automatizar? O custo do processo manual no dia a dia</h2>
+        <p class="subtitle">
+          A aplicação é um CRUD de tarefas (<em>Todos</em>), mas o que ela resolve de verdade é a <strong>dor operacional</strong> de testar, empacotar e publicar mudanças em produção com segurança e velocidade.
+        </p>
+
+        <div class="grid-2">
+          <div class="card danger-top">
+            <h3>Dia a dia manual (sem automação)</h3>
+            <ul class="danger">
+              <li><strong>Retrabalho constante:</strong> rodar lint, build e retestar tudo na mão a cada alteração dá muito trabalho e consome tempo.</li>
+              <li><strong>"Na minha máquina funciona":</strong> versões diferentes de Node, banco e dependências entre dev e servidor.</li>
+              <li><strong>Deploy arriscado via SSH:</strong> copiar arquivos, reiniciar serviços e configurar ambiente manualmente gera erro humano.</li>
+              <li><strong>Operação às cegas:</strong> sem validação pós-deploy nem métricas centralizadas para saber se o sistema está saudável.</li>
+            </ul>
+          </div>
+
+          <div class="card green-top">
+            <h3>Nossa solução (automação ponta a ponta)</h3>
+            <ul class="green">
+              <li><strong>Paridade total com Docker:</strong> mesma stack em dev (hot-reload) e produção (imagens enxutas e não-root).</li>
+              <li><strong>Qualidade automática:</strong> 67 testes (unitários + E2E) e checagem de integração rodam em todo PR e commit.</li>
+              <li><strong>Entrega contínua (CI/CD):</strong> aprovou o PR ou fez push na <code>main</code>, o GitHub Actions publica e atualiza a VM na Azure.</li>
+              <li><strong>Pronto para produção:</strong> HTTPS (Let's Encrypt), rede isolada e monitoramento automático no Grafana.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="demo-banner">
+          <div>
+            <span class="demo-tag">Experimento Inicial • Ao Vivo</span>
+            <p style="font-size:0.9rem;color:#e2e8f0;">
+              <strong>Agora:</strong> abrimos a aplicação rodando na nuvem, mostramos o estado atual e <strong>aprovamos o PR / disparamos o commit</strong>. Enquanto o GitHub Actions executa testes, build e deploy, seguimos para a arquitetura.
+            </p>
+          </div>
+          <a class="demo-link" href="https://admin-so-ifpe.canadacentral.cloudapp.azure.com" target="_blank" rel="noopener">
+            Abrir App na Nuvem ↗
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: ARQUITETURA PROPOSTA & AMBIENTE NA AZURE -->
+    <section class="slide" data-title="Arquitetura e Azure">
+      <div class="slide-inner">
+        <div class="eyebrow"><span class="pill">02</span> Arquitetura Proposta &amp; Ambiente na Azure</div>
+        <h2>6 containers isolados em VM Linux na Microsoft Azure</h2>
+        <p class="subtitle" style="margin-bottom:1.1rem;">
+          Apenas o <strong>Nginx</strong> fica exposto à internet (<code>80 → 301 HTTPS</code> e <code>443</code>). Todos os demais serviços comunicam-se internamente na rede <code>app-net</code>.
+        </p>
+
+        <div class="arch-box" style="padding:0.75rem 1rem;margin-bottom:0.9rem;">
+          <svg viewBox="0 0 1120 320" xmlns="http://www.w3.org/2000/svg" style="max-height:240px;">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+              </marker>
+              <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
+              </marker>
+            </defs>
+
+            <!-- Internal network boundary -->
+            <rect x="245" y="14" width="860" height="292" rx="18" fill="rgba(30,41,59,0.45)" stroke="rgba(56,189,248,0.35)" stroke-dasharray="6 6" />
+            <text x="265" y="38" fill="#7dd3fc" font-size="12" font-weight="700" font-family="monospace">Docker Bridge Network: app-net (interna)</text>
+
+            <!-- Browser -->
+            <rect x="16" y="118" width="175" height="84" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+            <text x="103" y="152" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">Navegador / Cliente</text>
+            <text x="103" y="173" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="monospace">HTTP :80 → 301</text>
+            <text x="103" y="189" text-anchor="middle" fill="#34d399" font-size="11" font-family="monospace">HTTPS :443 (TLS 1.2/1.3)</text>
+
+            <!-- Nginx -->
+            <rect x="268" y="112" width="185" height="96" rx="14" fill="#0f172a" stroke="#34d399" stroke-width="2" />
+            <text x="360" y="144" text-anchor="middle" fill="#6ee7b7" font-size="14" font-weight="700">Nginx Proxy Reverso</text>
+            <text x="360" y="164" text-anchor="middle" fill="#cbd5e1" font-size="11" font-family="monospace">nginx:1.27.4-alpine</text>
+            <text x="360" y="184" text-anchor="middle" fill="#fbbf24" font-size="11">Única porta pública</text>
+
+            <!-- Front -->
+            <rect x="545" y="48" width="225" height="72" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8" />
+            <text x="657" y="76" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Front-end SPA (React 19)</text>
+            <text x="657" y="96" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="monospace">nginx-unprivileged :8080</text>
+
+            <!-- Back -->
+            <rect x="545" y="132" width="225" height="74" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8" />
+            <text x="657" y="160" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Back-end API (NestJS 12)</text>
+            <text x="657" y="179" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="monospace">node:24.23.0-alpine :3000</text>
+            <text x="657" y="195" text-anchor="middle" fill="#7dd3fc" font-size="10" font-family="monospace">/api/todo • /health • /metrics</text>
+
+            <!-- Grafana -->
+            <rect x="545" y="218" width="225" height="72" rx="12" fill="#0f172a" stroke="#a78bfa" stroke-width="1.8" />
+            <text x="657" y="246" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Grafana (11.2.2)</text>
+            <text x="657" y="266" text-anchor="middle" fill="#c4b5fd" font-size="11" font-family="monospace">:3000 • Vol: grafana-data</text>
+
+            <!-- Postgres -->
+            <rect x="858" y="102" width="226" height="80" rx="12" fill="#0f172a" stroke="#34d399" stroke-width="1.8" />
+            <text x="971" y="132" text-anchor="middle" fill="#6ee7b7" font-size="13" font-weight="700">PostgreSQL 16.16</text>
+            <text x="971" y="151" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="monospace">postgres:16.16-alpine :5432</text>
+            <text x="971" y="169" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="monospace">Volume: pgdata</text>
+
+            <!-- Prometheus -->
+            <rect x="858" y="206" width="226" height="80" rx="12" fill="#0f172a" stroke="#a78bfa" stroke-width="1.8" />
+            <text x="971" y="236" text-anchor="middle" fill="#c4b5fd" font-size="13" font-weight="700">Prometheus (v2.54.1)</text>
+            <text x="971" y="255" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="monospace">:9090 • scrape 15s</text>
+            <text x="971" y="273" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="monospace">Volume: prometheus-data</text>
+
+            <!-- Arrows -->
+            <line x1="191" y1="160" x2="266" y2="160" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrow)" />
+
+            <path d="M 453 142 L 543 84" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#arrow)" />
+            <text x="488" y="103" fill="#7dd3fc" font-size="11" font-family="monospace">/</text>
+
+            <line x1="453" y1="169" x2="543" y2="169" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)" />
+            <text x="485" y="162" fill="#7dd3fc" font-size="11" font-family="monospace">/api/*</text>
+
+            <path d="M 453 192 L 543 252" stroke="#a78bfa" stroke-width="2" fill="none" marker-end="url(#arrow-purple)" />
+            <text x="467" y="238" fill="#c4b5fd" font-size="11" font-family="monospace">/grafana/*</text>
+
+            <path d="M 770 156 L 856 142" stroke="#34d399" stroke-width="2" fill="none" marker-end="url(#arrow-green)" />
+            <text x="795" y="140" fill="#6ee7b7" font-size="10" font-family="monospace">TypeORM</text>
+
+            <path d="M 858 228 L 772 186" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="4 3" fill="none" marker-end="url(#arrow-purple)" />
+            <text x="778" y="218" fill="#c4b5fd" font-size="10" font-family="monospace">/api/metrics</text>
+
+            <line x1="770" y1="256" x2="856" y2="256" stroke="#a78bfa" stroke-width="2" marker-end="url(#arrow-purple)" />
+            <text x="794" y="271" fill="#c4b5fd" font-size="10" font-family="monospace">PromQL</text>
+          </svg>
+        </div>
+
+        <div class="grid-2">
+          <div class="card green-top">
+            <h3>Configuração do Ambiente na Azure (<code>vm-admin-so</code>)</h3>
+            <ul class="green">
+              <li style="font-size:0.84rem;"><strong>VM &amp; Região:</strong> Ubuntu 24.04 LTS (<code>Standard_B2als_v2</code>) no RG <code>rg-admin-so</code> (<code>canadacentral</code>, Azure for Students).</li>
+              <li style="font-size:0.84rem;"><strong>DNS &amp; HTTPS:</strong> <code>admin-so-ifpe.canadacentral.cloudapp.azure.com</code> com certificado <strong>Let's Encrypt (Certbot)</strong> em <code>/opt/admin-so/nginx/certs/</code>.</li>
+              <li style="font-size:0.84rem;"><strong>Hardening &amp; Firewall:</strong> usuário <code>azureuser</code> com chave Ed25519 (<code>PasswordAuthentication no</code>, <code>PermitRootLogin no</code>) + <strong>Azure NSG + UFW</strong> liberando só <code>22/80/443</code>.</li>
+              <li style="font-size:0.84rem;"><strong>Execução &amp; Segredos:</strong> diretório <code>/opt/admin-so</code> com <code>.env</code> local (fora do Git), imagens do GHCR e <code>restart: unless-stopped</code>.</li>
+            </ul>
+          </div>
+
+          <div class="card accent-top">
+            <h3>Docker, Paridade &amp; Observabilidade</h3>
+            <ul>
+              <li style="font-size:0.84rem;"><strong>Imagens seguras:</strong> builds multi-stage Alpine com versões fixadas, usuários não-root (<code>node</code> e <code>nginx-unprivileged</code>) e <code>HEALTHCHECK</code>.</li>
+              <li style="font-size:0.84rem;"><strong>Dev vs. Prod:</strong> mesma base <code>docker-compose.yml</code> com hot-reload em dev e deploy sem build local em produção.</li>
+              <li style="font-size:0.84rem;"><strong>Persistência:</strong> 3 volumes nomeados (<code>pgdata</code>, <code>prometheus-data</code>, <code>grafana-data</code>) preservando estado entre deploys.</li>
+              <li style="font-size:0.84rem;"><strong>Monitoramento:</strong> <code>prom-client</code> (<code>/api/metrics</code>) → Prometheus (15s) → Grafana em <code>/grafana/</code> já provisionado via código.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: PIPELINE CI/CD & GANHOS -->
+    <section class="slide" data-title="Pipeline CI/CD e Ganhos">
+      <div class="slide-inner">
+        <div class="eyebrow"><span class="pill">03</span> Automação no GitHub Actions &amp; Ganhos</div>
+        <h2>O que o pipeline faz sozinho após cada commit na <code>main</code></h2>
+        <p class="subtitle">
+          Em <code>.github/workflows/ci-cd.yml</code>, 5 estágios garantem que só código testado e integrado chegue à produção — qualquer falha bloqueia o deploy.
+        </p>
+
+        <div class="grid-5" style="margin-bottom: 1.2rem;">
+          <div class="stage-card">
+            <span class="stage-num">1</span>
+            <h3>Testes &amp; Lint</h3>
+            <p style="font-size:0.82rem;">Oxlint, 45 unitários (100% cov), 22 E2E (<code>pg-mem</code>), ESLint, <code>tsc</code> e build do Front.</p>
+            <div class="stage-meta">PR + main</div>
+          </div>
+
+          <div class="stage-card">
+            <span class="stage-num">2</span>
+            <h3>Build GHCR</h3>
+            <p style="font-size:0.82rem;">Gera imagens Docker de produção (<code>back</code> e <code>front</code>) com cache e publica no GHCR.</p>
+            <div class="stage-meta">PR (build) • main (push)</div>
+          </div>
+
+          <div class="stage-card purple">
+            <span class="stage-num">3</span>
+            <h3>Integração</h3>
+            <p style="font-size:0.82rem;">Sobe os 6 containers no runner e valida HTTPS, Front, Grafana e 22 E2E no Postgres real.</p>
+            <div class="stage-meta">PR + main</div>
+          </div>
+
+          <div class="stage-card green">
+            <span class="stage-num">4</span>
+            <h3>Deploy SSH</h3>
+            <p style="font-size:0.82rem;">Conecta na VM Azure, puxa as imagens do GHCR e atualiza a stack com <code>compose up -d</code>.</p>
+            <div class="stage-meta">Somente main</div>
+          </div>
+
+          <div class="stage-card green">
+            <span class="stage-num">5</span>
+            <h3>Pós-Deploy</h3>
+            <p style="font-size:0.82rem;">Confirma na URL pública: redirect HTTPS, <code>/api/health</code> OK, SPA no ar e Grafana ativo.</p>
+            <div class="stage-meta">Somente main</div>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card accent-top kpi">
+            <span class="kpi-value cyan">Zero</span>
+            <span class="kpi-label">Deploy manual</span>
+            <p style="font-size:0.82rem;margin-top:0.2rem;">Um merge/commit dispara todo o ciclo até a nuvem.</p>
+          </div>
+          <div class="card green-top kpi">
+            <span class="kpi-value green">67</span>
+            <span class="kpi-label">Testes automáticos</span>
+            <p style="font-size:0.82rem;margin-top:0.2rem;">Sem retestar na mão; regressões falham antes do deploy.</p>
+          </div>
+          <div class="card purple-top kpi">
+            <span class="kpi-value purple">100%</span>
+            <span class="kpi-label">Reprodutibilidade</span>
+            <p style="font-size:0.82rem;margin-top:0.2rem;">Mesma imagem testada no CI é a que sobe na Azure.</p>
+          </div>
+          <div class="card warn-top kpi">
+            <span class="kpi-value warn">24/7</span>
+            <span class="kpi-label">Visibilidade</span>
+            <p style="font-size:0.82rem;margin-top:0.2rem;">Healthchecks + métricas de CPU, RAM e status UP no Grafana.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: RESULTADO AO VIVO NA NUVEM -->
+    <section class="slide" data-title="Resultado ao Vivo">
+      <div class="slide-inner">
+        <div class="eyebrow"><span class="pill">04</span> Resultado na Prática</div>
+        <h2>Conferindo o resultado ao vivo na nuvem</h2>
+        <p class="subtitle">
+          O commit disparado no início já passou pelos 5 estágios do GitHub Actions e atualizou a aplicação em produção. Vamos verificar cada evidência:
+        </p>
+
+        <div class="checklist" id="demo-checklist">
+          <div class="check-item" onclick="toggleCheck(this)">
+            <div class="check-box">1</div>
+            <div>
+              <div class="check-title">Pipeline verde no GitHub Actions</div>
+              <div class="check-desc">Mostrar a execução concluída dos 5 estágios: Testes → Build &amp; Push GHCR → Integração → Deploy SSH → Pós-Deploy.</div>
+            </div>
+          </div>
+
+          <div class="check-item" onclick="toggleCheck(this)">
+            <div class="check-box">2</div>
+            <div>
+              <div class="check-title">Alteração refletida na aplicação em produção (HTTPS)</div>
+              <div class="check-desc">Recarregar <a href="https://admin-so-ifpe.canadacentral.cloudapp.azure.com" target="_blank" rel="noopener" onclick="event.stopPropagation()"><code>https://admin-so-ifpe.canadacentral.cloudapp.azure.com</code></a>, confirmar a mudança feita pelo commit e testar o CRUD no banco real.</div>
+            </div>
+          </div>
+
+          <div class="check-item" onclick="toggleCheck(this)">
+            <div class="check-box">3</div>
+            <div>
+              <div class="check-title">Saúde da API e certificado TLS ativo</div>
+              <div class="check-desc">Verificar cadeado Let's Encrypt válido e resposta <code>"status":"ok"</code> em <a href="https://admin-so-ifpe.canadacentral.cloudapp.azure.com/api/health" target="_blank" rel="noopener" onclick="event.stopPropagation()"><code>.../api/health</code></a>.</div>
+            </div>
+          </div>
+
+          <div class="check-item" onclick="toggleCheck(this)">
+            <div class="check-box">4</div>
+            <div>
+              <div class="check-title">Monitoramento em tempo real no Grafana</div>
+              <div class="check-desc">Abrir <a href="https://admin-so-ifpe.canadacentral.cloudapp.azure.com/grafana/" target="_blank" rel="noopener" onclick="event.stopPropagation()"><code>.../grafana/</code></a> e exibir o dashboard <em>Monitoramento da Stack - Admin SO</em> (status UP, CPU, RAM e Heap).</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Progress & HUD -->
+  <div class="progress-bar" id="progress"></div>
+  <footer class="hud">
+    <div><strong>Admin SO</strong> • Apresentação Final • <span id="slide-title">Capa</span></div>
+    <div class="hud-controls">
+      <button class="hud-btn" onclick="prevSlide()" title="Anterior (←)">← Anterior</button>
+      <span class="slide-counter" id="counter">01 / 05</span>
+      <button class="hud-btn" onclick="nextSlide()" title="Próximo (→ / Espaço)">Próximo →</button>
+      <button class="hud-btn" onclick="toggleOverview()" title="Visão geral (O)">Visão Geral (O)</button>
+      <button class="hud-btn" onclick="toggleFullscreen()" title="Tela cheia (F)">Tela Cheia (F)</button>
+    </div>
+  </footer>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const counterEl = document.getElementById("counter");
+    const titleEl = document.getElementById("slide-title");
+    const progressEl = document.getElementById("progress");
+    let current = 0;
+
+    function pad(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function updateSlides() {
+      slides.forEach((slide, index) => {
+        slide.classList.remove("active", "prev");
+        if (index === current) {
+          slide.classList.add("active");
+        } else if (index < current) {
+          slide.classList.add("prev");
+        }
+      });
+
+      counterEl.textContent = `${pad(current + 1)} / ${pad(slides.length)}`;
+      titleEl.textContent = slides[current].dataset.title || "";
+      progressEl.style.width = `${((current + 1) / slides.length) * 100}%`;
+      history.replaceState(null, "", `#${current + 1}`);
+    }
+
+    function goTo(index) {
+      current = Math.max(0, Math.min(slides.length - 1, index));
+      document.body.classList.remove("overview-mode");
+      updateSlides();
+    }
+
+    function nextSlide() {
+      if (current < slides.length - 1) goTo(current + 1);
+    }
+
+    function prevSlide() {
+      if (current > 0) goTo(current - 1);
+    }
+
+    function toggleOverview() {
+      document.body.classList.toggle("overview-mode");
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    function toggleCheck(el) {
+      el.classList.toggle("done");
+      const box = el.querySelector(".check-box");
+      if (el.classList.contains("done")) {
+        box.dataset.num = box.textContent;
+        box.textContent = "✓";
+      } else if (box.dataset.num) {
+        box.textContent = box.dataset.num;
+      }
+    }
+
+    slides.forEach((slide, idx) => {
+      slide.addEventListener("click", () => {
+        if (document.body.classList.contains("overview-mode")) {
+          goTo(idx);
+        }
+      });
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+        e.preventDefault();
+        nextSlide();
+      } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+        e.preventDefault();
+        prevSlide();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        goTo(0);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        goTo(slides.length - 1);
+      } else if (e.key.toLowerCase() === "o") {
+        toggleOverview();
+      } else if (e.key.toLowerCase() === "f") {
+        toggleFullscreen();
+      } else if (e.key === "Escape") {
+        document.body.classList.remove("overview-mode");
+      }
+    });
+
+    // Touch swipe navigation
+    let touchStartX = 0;
+    document.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    });
+    document.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(dx) > 50) {
+        if (dx < 0) nextSlide();
+        else prevSlide();
+      }
+    });
+
+    // Restore slide from URL hash
+    const initialHash = parseInt(location.hash.replace("#", ""), 10);
+    if (!Number.isNaN(initialHash) && initialHash >= 1 && initialHash <= slides.length) {
+      current = initialHash - 1;
+    }
+    updateSlides();
+  </script>
+</body>
+</html>
